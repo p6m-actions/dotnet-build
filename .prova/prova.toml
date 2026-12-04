@@ -1,0 +1,22 @@
+# Proofs for scripts/dotnet-build.sh. Run `prova` from the repository root.
+#
+# This manifest lives in the `.prova/` nook; every path below resolves against the repository
+# root (the nook's parent). Each proof runs the script with a fake `dotnet` on PATH, so nothing
+# is built, published or uploaded.
+[run]
+proofs = ["proofs"]
+
+# The proofs shell out to bash. Locally a missing tool skips; in CI it is guaranteed, so a runner
+# without it fails the run instead of skipping everything and exiting green.
+[profiles.ci]
+must_run = ["bash"]
+
+[requires]
+prova = ">= 0.30"
+
+# The design docs are the spec: each normative sentence carries a `<!-- claim: id -->` anchor,
+# and each proof names the claims it proves with `covers`. `prova owed` lists claims no proof
+# covers; `prova specs backfill` lists proofs no claim backs.
+[[specs.source]]
+type = "directory"
+path = "docs/design"

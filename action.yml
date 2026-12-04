@@ -50,10 +50,11 @@ outputs:
     description: "Test execution results summary"
     value: ${{ steps.test-summary.outputs.results }}
   coverage-report:
-    description: "Code coverage percentage if collected"
+    description: "Line coverage measured from the cobertura reports, such as 85.3%, or unavailable when none was written"
     value: ${{ steps.coverage.outputs.percentage }}
 
-# Define the runs configuration
+# Define the runs configuration. Every bash step runs scripts/dotnet-build.sh, which reads the
+# inputs from the INPUT_* environment variables; see docs/design/build.md.
 runs:
   using: "composite"
   steps:
@@ -64,111 +65,69 @@ runs:
 
     - name: Restore dependencies
       shell: bash
-      run: |
-        echo "Restoring NuGet packages..."
-        dotnet restore "${{ inputs.solution-path }}" --verbosity ${{ inputs.verbosity }}
+      env:
+        INPUT_SOLUTION_PATH: ${{ inputs.solution-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_VERBOSITY: ${{ inputs.verbosity }}
+        INPUT_COLLECT_COVERAGE: ${{ inputs.collect-coverage }}
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/dotnet-build.sh" restore
 
     - name: Build solution
       shell: bash
-      run: |
-        echo "Building solution in ${{ inputs.configuration }} configuration..."
-        dotnet build "${{ inputs.solution-path }}" \
-          --configuration ${{ inputs.configuration }} \
-          --no-restore \
-          --verbosity ${{ inputs.verbosity }}
+      env:
+        INPUT_SOLUTION_PATH: ${{ inputs.solution-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_VERBOSITY: ${{ inputs.verbosity }}
+        INPUT_COLLECT_COVERAGE: ${{ inputs.collect-coverage }}
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/dotnet-build.sh" build
 
     - name: Extract build information
       id: build-info
       shell: bash
-      run: |
-        # Extract version from Directory.Build.props (same source of truth as
-        # p6m-actions/dotnet-cut-tag). Reading the file avoids spinning up the
-        # runtime — the previous `dotnet run -- --version` probe hung for web
-        # apps (Microsoft.NET.Sdk.Web -> app.Run() never exits) and even when
-        # it exited it polluted stdout with "Building..." which broke
-        # $GITHUB_OUTPUT's single-line requirement.
-        if [ -f Directory.Build.props ]; then
-          VERSION=$(grep -oP '<VersionPrefix>\K[^<]+' Directory.Build.props | head -1)
-        fi
-        VERSION=${VERSION:-1.0.0}
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "Build version: $VERSION"
+      env:
+        INPUT_SOLUTION_PATH: ${{ inputs.solution-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_VERBOSITY: ${{ inputs.verbosity }}
+        INPUT_COLLECT_COVERAGE: ${{ inputs.collect-coverage }}
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/dotnet-build.sh" version
 
     - name: Run tests
       id: test-summary
       if: inputs.run-tests == 'true'
       shell: bash
-      run: |
-        echo "Running tests..."
-        
-        # Build filter argument if test-filter is provided
-        FILTER_ARG=""
-        if [ -n "${{ inputs.test-filter }}" ]; then
-          FILTER_ARG="--filter \"${{ inputs.test-filter }}\""
-          echo "Applying test filter: ${{ inputs.test-filter }}"
-        fi
-        
-        if [ "${{ inputs.collect-coverage }}" == "true" ]; then
-          eval "dotnet test \"${{ inputs.solution-path }}\" \
-            --configuration ${{ inputs.configuration }} \
-            --no-build \
-            --verbosity ${{ inputs.verbosity }} \
-            --collect:\"XPlat Code Coverage\" \
-            --results-directory ./TestResults \
-            --logger trx \
-            $FILTER_ARG"
-        else
-          eval "dotnet test \"${{ inputs.solution-path }}\" \
-            --configuration ${{ inputs.configuration }} \
-            --no-build \
-            --verbosity ${{ inputs.verbosity }} \
-            --logger trx \
-            --results-directory ./TestResults \
-            $FILTER_ARG"
-        fi
-        
-        # Extract test results summary
-        if [ -f ./TestResults/*.trx ]; then
-          TEST_COUNT=$(grep -o 'total="[0-9]*"' ./TestResults/*.trx | head -1 | grep -o '[0-9]*' || echo "0")
-          PASSED_COUNT=$(grep -o 'passed="[0-9]*"' ./TestResults/*.trx | head -1 | grep -o '[0-9]*' || echo "0")
-          FAILED_COUNT=$(grep -o 'failed="[0-9]*"' ./TestResults/*.trx | head -1 | grep -o '[0-9]*' || echo "0")
-          echo "results=Total: $TEST_COUNT, Passed: $PASSED_COUNT, Failed: $FAILED_COUNT" >> $GITHUB_OUTPUT
-          echo "Test Results - Total: $TEST_COUNT, Passed: $PASSED_COUNT, Failed: $FAILED_COUNT"
-        else
-          echo "results=No test results found" >> $GITHUB_OUTPUT
-        fi
+      env:
+        INPUT_SOLUTION_PATH: ${{ inputs.solution-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_VERBOSITY: ${{ inputs.verbosity }}
+        INPUT_COLLECT_COVERAGE: ${{ inputs.collect-coverage }}
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/dotnet-build.sh" test
 
     - name: Generate coverage report
       id: coverage
       if: inputs.collect-coverage == 'true' && inputs.run-tests == 'true'
       shell: bash
-      run: |
-        echo "Processing code coverage..."
-        if [ -d ./TestResults ]; then
-          # Find coverage files and generate report
-          COVERAGE_FILES=$(find ./TestResults -name "coverage.cobertura.xml" -o -name "*.coverage")
-          if [ -n "$COVERAGE_FILES" ]; then
-            # Extract coverage percentage (simplified - would need actual coverage tool)
-            echo "percentage=85%" >> $GITHUB_OUTPUT
-            echo "Code coverage collected"
-          else
-            echo "percentage=0%" >> $GITHUB_OUTPUT
-            echo "No coverage files found"
-          fi
-        else
-          echo "percentage=0%" >> $GITHUB_OUTPUT
-        fi
+      env:
+        INPUT_SOLUTION_PATH: ${{ inputs.solution-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_VERBOSITY: ${{ inputs.verbosity }}
+        INPUT_COLLECT_COVERAGE: ${{ inputs.collect-coverage }}
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/dotnet-build.sh" coverage
 
     - name: Publish artifacts
       if: inputs.publish-artifacts == 'true'
       shell: bash
-      run: |
-        echo "Publishing build artifacts..."
-        dotnet publish "${{ inputs.solution-path }}" \
-          --configuration ${{ inputs.configuration }} \
-          --no-build \
-          --output ./publish \
-          --verbosity ${{ inputs.verbosity }}
+      env:
+        INPUT_SOLUTION_PATH: ${{ inputs.solution-path }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_VERBOSITY: ${{ inputs.verbosity }}
+        INPUT_COLLECT_COVERAGE: ${{ inputs.collect-coverage }}
+        INPUT_TEST_FILTER: ${{ inputs.test-filter }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/dotnet-build.sh" publish
 
     - name: Upload artifacts
       if: inputs.publish-artifacts == 'true'
