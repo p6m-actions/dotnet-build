@@ -47,7 +47,7 @@ outputs:
     description: "The version of the built application"
     value: ${{ steps.build-info.outputs.version }}
   test-results:
-    description: "Test execution results summary"
+    description: "Totals summed over every .trx file, as Total: T, Passed: P, Failed: F, or No test results found when none was written"
     value: ${{ steps.test-summary.outputs.results }}
   coverage-report:
     description: "Line coverage measured from the cobertura reports, such as 85.3%, or unavailable when none was written"
