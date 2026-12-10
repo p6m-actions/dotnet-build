@@ -81,6 +81,9 @@ When `collect-coverage` and `run-tests` are both `true`, the `coverage-report` o
 coverage measured from every `coverage.cobertura.xml` under `./TestResults`: the lines covered over
 the lines valid, summed over the reports, as a percentage with one decimal, such as `85.3%`.
 
+The reports are summed as written, not merged: an assembly that several test projects load, such
+as a shared library, is counted once per project that loads it, so its lines weigh more than once.
+
 <!-- claim: coverage-never-invented -->
 When there is no coverage report, or the reports have no lines to cover, `coverage-report` is
 `unavailable`.
