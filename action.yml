@@ -47,10 +47,10 @@ outputs:
     description: "The version of the built application"
     value: ${{ steps.build-info.outputs.version }}
   test-results:
-    description: "Totals summed over every .trx file, as Total: T, Passed: P, Failed: F, or No test results found when none was written"
+    description: "Totals summed over every .trx file, as Total: T, Passed: P, Failed: F, or No test results found when none was written. Empty when run-tests is false, because the tests don't run"
     value: ${{ steps.test-summary.outputs.results }}
   coverage-report:
-    description: "Line coverage measured from the cobertura reports, such as 85.3%, or unavailable when none was written"
+    description: "Line coverage measured from the cobertura reports, such as 85.3%, or unavailable when none was written. Empty when run-tests or collect-coverage is false"
     value: ${{ steps.coverage.outputs.percentage }}
 
 # Define the runs configuration. Every bash step runs scripts/dotnet-build.sh, which reads the
