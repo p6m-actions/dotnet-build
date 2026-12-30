@@ -52,6 +52,8 @@ case "$phase" in
 
   version)
     # Directory.Build.props is the version's source of truth, as in p6m-actions/dotnet-cut-tag.
+    # Read the file, never `dotnet run -- --version`: that hangs on web apps (app.Run() never
+    # exits) and its "Building..." noise breaks $GITHUB_OUTPUT's one-line value.
     version=""
     if [ -f Directory.Build.props ]; then
       version=$(sed -n 's|.*<VersionPrefix>\([^<]*\)</VersionPrefix>.*|\1|p' Directory.Build.props | head -n 1)

@@ -51,8 +51,8 @@ steps:
 | Output | Description |
 |--------|-------------|
 | `build-version` | The version of the built application |
-| `test-results` | `Total: T, Passed: P, Failed: F`, summed over every test project's results, or `No test results found` |
-| `coverage-report` | Line coverage measured from the cobertura reports, such as `85.3%`, or `unavailable` when no report was written |
+| `test-results` | `Total: T, Passed: P, Failed: F`, summed over every test project's results, or `No test results found`. Empty when `run-tests` is `false` |
+| `coverage-report` | Line coverage measured from the cobertura reports, such as `85.3%`, or `unavailable` when no report was written. Empty when `run-tests` or `collect-coverage` is `false` |
 
 ## Examples
 
